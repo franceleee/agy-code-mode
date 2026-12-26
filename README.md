@@ -6,18 +6,19 @@ Instead of burning 10–15 sequential tool-call turns and replaying raw file/log
 
 ---
 
-## Real-World Live Benchmark (Gemini 4 Neon)
+## Real-World Live Benchmarks (All 100% Verified on Disk)
 
-Two fresh Antigravity agents solved the **exact same read-only audit** on a 24-module backend + 2,440-line service log (finding unguarded routes, deprecated config keys, exact error counts, and top recurring error module). Both achieved **100% exact accuracy** (`benchmark/live-ab-results.json`):
+We tested `agy-code-mode` head-to-head against native Antigravity tools across **4 live jobs** — from small edits to large log debugging — to find where Code Mode truly saves tokens and where native parallel tools are already better (`benchmark/live-ab-results.json`):
 
-| Metric | Baseline (Native Tools Only) | With `agy-code-mode` | Real-World Savings |
-| :--- | :---: | :---: | :---: |
-| **Fresh Input Tokens** | 133,387 | 30,857 | **-76.9%** |
-| **Output + Thinking Tokens** | 13,841 | 4,161 | **-69.9%** |
-| **Uncached Tokens (Input + Output)** | 147,228 | 35,018 | **-76.2%** |
-| **Total Tokens (incl. cache reads)** | 205,795 | 107,135 | **-47.9%** |
-| **Wall-Clock Time** | 90.7 s | 54.9 s | **1.65× faster** |
-| **Exact Answer Match** | Yes | Yes | Identical |
+| Job | Model | Uncached Tokens (Before → After) | Uncached Savings | Total Tokens incl. Cache | Time |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **9-File Small Edit** (12 small files) | Flash | 30,436 → 35,928 | +18.0% *(native wins)* | 81,858 → 130,713 | 27.3s → 38.6s |
+| **24-File Cross-Codebase Rename** | Flash | 39,964 → 30,498 | **-23.7% saved** | 99,811 → 107,814 | 34.2s → 35.1s |
+| **2,500-Line Log Debug + Patch** | Flash | 143,316 → 33,357 | **-76.7% saved** | 647,940 → 92,337 (**-85.7%**) | 46.6s → 35.7s |
+| **24-Module + 2,440-Line Log Audit** | Neon | 147,228 → 35,018 | **-76.2% saved** | 205,795 → 107,135 (**-47.9%**) | 90.7s → 54.9s |
+| **Combined (All 4 Live Tests)** | — | **360,944 → 134,801** | **-62.7% saved** | **1,035,404 → 437,999 (-57.7%)** | **198.8s → 164.3s** |
+
+**Automatic Smart Routing (`rules/AGENTS.md`):** Based on these measurements, the plugin automatically uses native parallel tools for small jobs (<15 small files) and switches to `cm` for large logs/files (500+ lines), repo-wide audits, and bulk 15+ file edits. Run `cm stats` anytime to see your estimated tokens saved locally.
 
 ### Automated Synthetic Suite (`node benchmark/run-benchmark.mjs`)
 Across 3 multi-file tasks on a 36-module codebase + 3,500-line log (`benchmark/results.json`):
