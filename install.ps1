@@ -26,8 +26,10 @@ foreach ($f in $filesToCopy) {
 $dirsToCopy = @("assets", "core", "bin", "skills", "rules")
 foreach ($d in $dirsToCopy) {
     $src = Join-Path $repoRoot $d
+    $dst = Join-Path $pluginDir $d
     if (Test-Path $src) {
-        Copy-Item -Path $src -Destination (Join-Path $pluginDir $d) -Recurse -Force
+        New-Item -ItemType Directory -Force -Path $dst | Out-Null
+        Copy-Item -Path (Join-Path $src "*") -Destination $dst -Recurse -Force
     }
 }
 
