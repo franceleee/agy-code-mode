@@ -88,6 +88,13 @@ function formatOutput(value, maxOut, pretty) {
 
 const LOG_PATH = path.join(os.homedir(), '.gemini', 'cache', 'agy-code-mode-runs.jsonl');
 
+function formatDuration(sec) {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s ? `${m}m ${s}s` : `${m}m`;
+}
+
 async function computeStats() {
   let raw = '';
   try {
@@ -101,19 +108,26 @@ async function computeStats() {
   const now = Date.now();
   const sum = (list, key) => list.reduce((s, r) => s + (Number(r[key]) || 0), 0);
   const window = (days) => rows.filter((r) => now - Date.parse(r.ts) <= days * 86_400_000);
-  const summarize = (list) => ({
-    runs: list.length,
-    rawCharsScanned: sum(list, 'scannedChars'),
-    charsReturned: sum(list, 'outChars'),
-    estTokensAvoided: sum(list, 'estTokensAvoided'),
-    estTokensReturned: sum(list, 'estTokens'),
-  });
+  const summarize = (list) => {
+    const secSaved = sum(list, 'estSecondsSaved');
+    return {
+      runs: list.length,
+      filesRead: sum(list, 'filesRead'),
+      rawCharsScanned: sum(list, 'scannedChars'),
+      charsReturned: sum(list, 'outChars'),
+      estTokensAvoided: sum(list, 'estTokensAvoided'),
+      estTokensReturned: sum(list, 'estTokens'),
+      estTurnsSaved: sum(list, 'estTurnsSaved'),
+      estTimeSaved: formatDuration(secSaved),
+      estSecondsSaved: secSaved,
+    };
+  };
   return {
     logPath: LOG_PATH,
     today: summarize(window(1)),
     last7Days: summarize(window(7)),
     allTime: summarize(rows),
-    method: 'estTokensAvoided = (raw chars scanned by cm - chars returned) / 4. Approximates tool output that native read_file/grep calls would have put into context. It does not count the extra turns saved, so real savings are usually higher.',
+    method: 'estTokensAvoided = (raw chars scanned - chars returned) / 4. estTurnsSaved estimates avoided sequential read/grep rounds; estSecondsSaved = estTurnsSaved * 5s (conservative).',
   };
 }
 
@@ -233,16 +247,22 @@ async function main() {
 
     if (!opts.noLog && !['sub:stats', 'sub:help', 'sub:tools', 'sub:describe'].includes(mode)) {
       const scanned = toolkit.usage.bytesScanned;
+      const filesRead = toolkit.usage.filesRead;
+      const turnsFromFiles = Math.max(0, Math.ceil(filesRead / 4) - 1);
+      const turnsFromChunks = Math.max(0, Math.ceil(scanned / 32000) - 1);
+      const estTurnsSaved = Math.max(turnsFromFiles, turnsFromChunks);
       await logTelemetry({
         ts: new Date().toISOString(),
         mode,
         cwd: path.basename(toolkit.cwd),
         ms: Date.now() - started,
-        filesRead: toolkit.usage.filesRead,
+        filesRead,
         scannedChars: scanned,
         outChars: out.length,
         estTokens: Math.ceil(out.length / 4),
         estTokensAvoided: Math.max(0, Math.ceil((scanned - out.length) / 4)),
+        estTurnsSaved,
+        estSecondsSaved: estTurnsSaved * 5,
       });
     }
   } catch (err) {

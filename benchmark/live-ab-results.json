@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-26T23:04:36Z",
-  "summary": "Four live Antigravity A/B benchmarks (all 100% independently verified on disk) comparing native tools vs agy-code-mode across small, medium, and large tasks.",
+  "generatedAt": "2026-12-26T23:13:28Z",
+  "summary": "Seven live Antigravity A/B benchmarks (all 14 agents 100% independently verified on disk) comparing native tools vs agy-code-mode across small, medium, multi-language, large-data, and log-debugging workflows.",
   "suites": [
     {
       "name": "Read Audit (24 modules + 2,440-line log)",
@@ -29,14 +29,35 @@
       "baseline": { "elapsedSeconds": 46.58, "inputTokens": 136802, "outputTokens": 6514, "cacheReadTokens": 504624, "totalTokens": 647940, "uncachedTokens": 143316, "verified": true },
       "codeMode": { "elapsedSeconds": 35.73, "inputTokens": 28704, "outputTokens": 4653, "cacheReadTokens": 58980, "totalTokens": 92337, "uncachedTokens": 33357, "verified": true },
       "savings": { "uncachedPct": 76.7, "outputPct": 28.6, "totalPct": 85.7, "speedupX": 1.3 }
+    },
+    {
+      "name": "T4: 40-File Multi-Lang Dead-Code Audit (JS/TS/Py/Rust)",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 38.26, "inputTokens": 30917, "outputTokens": 4013, "cacheReadTokens": 44313, "totalTokens": 79243, "uncachedTokens": 34930, "verified": true },
+      "codeMode": { "elapsedSeconds": 44.76, "inputTokens": 28326, "outputTokens": 3264, "cacheReadTokens": 70748, "totalTokens": 102338, "uncachedTokens": 31590, "verified": true },
+      "savings": { "uncachedPct": 9.6, "outputPct": 18.7, "totalPct": -29.1, "speedupX": 0.85 }
+    },
+    {
+      "name": "T5: 10,000-Row JSONL Aggregation (1.3 MB)",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 26.65, "inputTokens": 21216, "outputTokens": 1197, "cacheReadTokens": 27284, "totalTokens": 49697, "uncachedTokens": 22413, "verified": true },
+      "codeMode": { "elapsedSeconds": 32.79, "inputTokens": 27624, "outputTokens": 1885, "cacheReadTokens": 68210, "totalTokens": 97719, "uncachedTokens": 29509, "verified": true },
+      "savings": { "uncachedPct": -31.7, "outputPct": -57.5, "totalPct": -96.6, "speedupX": 0.81 }
+    },
+    {
+      "name": "T6: 1,800-Line Build Log + 20-File Config Fix",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 60.96, "inputTokens": 89143, "outputTokens": 3758, "cacheReadTokens": 252321, "totalTokens": 345222, "uncachedTokens": 92901, "verified": true },
+      "codeMode": { "elapsedSeconds": 55.47, "inputTokens": 33338, "outputTokens": 6791, "cacheReadTokens": 80312, "totalTokens": 120441, "uncachedTokens": 40129, "verified": true },
+      "savings": { "uncachedPct": 56.8, "outputPct": -80.7, "totalPct": 65.1, "speedupX": 1.1 }
     }
   ],
   "combined": {
-    "baselineUncached": 360944,
-    "codeModeUncached": 134801,
-    "uncachedSavingsPct": 62.7,
-    "baselineTotal": 1035404,
-    "codeModeTotal": 437999,
-    "totalSavingsPct": 57.7
+    "baselineUncached": 511188,
+    "codeModeUncached": 236029,
+    "uncachedSavingsPct": 53.8,
+    "baselineTotal": 1509566,
+    "codeModeTotal": 758497,
+    "totalSavingsPct": 49.8
   }
 }
