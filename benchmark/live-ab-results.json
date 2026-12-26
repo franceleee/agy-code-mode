@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-12-26T19:44:41Z",
+  "benchmark": "Live Antigravity Gemini 4 Neon A/B Test (24-module backend + 2,440-line server log audit)",
+  "task": "Identify unguarded routes missing requireAuth, routes using LEGACY_TIMEOUT_MS, exact total ERROR lines, and top error module + count.",
+  "baseline": {
+    "label": "Baseline (Native Tools Only)",
+    "elapsedSeconds": 90.7,
+    "inputTokens": 133387,
+    "outputTokens": 13841,
+    "cacheReadTokens": 58567,
+    "totalTokens": 205795,
+    "uncachedTokens": 147228,
+    "exactMatch": true
+  },
+  "codeMode": {
+    "label": "After (agy-code-mode)",
+    "elapsedSeconds": 54.89,
+    "inputTokens": 30857,
+    "outputTokens": 4161,
+    "cacheReadTokens": 72117,
+    "totalTokens": 107135,
+    "uncachedTokens": 35018,
+    "exactMatch": true
+  },
+  "savings": {
+    "freshInputReductionPct": 76.9,
+    "outputTokenReductionPct": 69.9,
+    "uncachedTokenReductionPct": 76.2,
+    "totalTokenReductionPct": 47.9,
+    "speedupX": 1.65
+  }
+}

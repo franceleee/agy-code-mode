@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-26T19:28:23.633Z",
+  "phase": "Phase 1 (Zero-MCP Local Node Toolkit + Skill/Rule)",
+  "nodeVersion": "v26.14.0",
+  "basePrefixTokensAssumed": 6000,
+  "tasks": [
+    {
+      "name": "Task 1: Multi-File Auth Middleware Audit (18 routes)",
+      "before": {
+        "turns": 19,
+        "freshOutputChars": 90202,
+        "freshOutputTokens": 22551,
+        "cumulativeContextTokens": 382866
+      },
+      "after": {
+        "turns": 1,
+        "freshOutputChars": 401,
+        "freshOutputTokens": 101,
+        "cumulativeContextTokens": 12351,
+        "execMs": 74
+      },
+      "verifiedExactMatch": true,
+      "savings": {
+        "turnsSaved": 18,
+        "freshOutputReductionPct": 99.6,
+        "cumulativeTokenReductionPct": 96.8
+      }
+    },
+    {
+      "name": "Task 2: 3,500-Line Service Log Error Triage",
+      "before": {
+        "turns": 5,
+        "freshOutputChars": 326057,
+        "freshOutputTokens": 81515,
+        "cumulativeContextTokens": 308567
+      },
+      "after": {
+        "turns": 1,
+        "freshOutputChars": 1122,
+        "freshOutputTokens": 281,
+        "cumulativeContextTokens": 12531,
+        "execMs": 52
+      },
+      "verifiedExactMatch": true,
+      "savings": {
+        "turnsSaved": 4,
+        "freshOutputReductionPct": 99.7,
+        "cumulativeTokenReductionPct": 95.9
+      }
+    },
+    {
+      "name": "Task 3: Cross-Repo Deprecated Config Audit (36 modules)",
+      "before": {
+        "turns": 11,
+        "freshOutputChars": 49397,
+        "freshOutputTokens": 12350,
+        "cumulativeContextTokens": 158222
+      },
+      "after": {
+        "turns": 1,
+        "freshOutputChars": 527,
+        "freshOutputTokens": 132,
+        "cumulativeContextTokens": 12382,
+        "execMs": 70
+      },
+      "verifiedExactMatch": true,
+      "savings": {
+        "turnsSaved": 10,
+        "freshOutputReductionPct": 98.9,
+        "cumulativeTokenReductionPct": 92.2
+      }
+    }
+  ],
+  "totals": {
+    "beforeTurns": 35,
+    "afterTurns": 3,
+    "beforeFreshTokens": 116416,
+    "afterFreshTokens": 514,
+    "beforeCumulativeTokens": 849655,
+    "afterCumulativeTokens": 37264,
+    "freshOutputReductionPct": 99.6,
+    "cumulativeTokenReductionPct": 95.6
+  }
+}

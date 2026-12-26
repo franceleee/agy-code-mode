@@ -1,0 +1,18 @@
+{
+  "name": "agy-code-mode",
+  "displayName": "Code Mode (Batch Toolkit)",
+  "description": "Batch multi-file reads, searches, symbol scans, and log filtering into one local Node.js script to cut agent turns and context tokens.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "franceleee",
+    "url": "https://github.com/franceleee"
+  },
+  "homepage": "https://github.com/franceleee/agy-code-mode",
+  "repository": "https://github.com/franceleee/agy-code-mode",
+  "suggestedPrompts": [
+    "Scan this repo with Code Mode and summarize its modules, entry points, and git status",
+    "Filter this large log file with Code Mode to find the top 5 recurring error signatures",
+    "Audit all exported handlers across the project in one batched Code Mode pass"
+  ]
+}
