@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-26T23:13:28Z",
-  "summary": "Seven live Antigravity A/B benchmarks (all 14 agents 100% independently verified on disk) comparing native tools vs agy-code-mode across small, medium, multi-language, large-data, and log-debugging workflows.",
+  "generatedAt": "2026-12-26T23:21:24Z",
+  "summary": "Ten live Antigravity A/B benchmarks (all 20 agents 100% independently verified on disk) comparing native tools vs agy-code-mode across small edits, 24-60 file refactors, multi-language scans, huge logs, and multi-service log tracing.",
   "suites": [
     {
       "name": "Read Audit (24 modules + 2,440-line log)",
@@ -50,14 +50,37 @@
       "baseline": { "elapsedSeconds": 60.96, "inputTokens": 89143, "outputTokens": 3758, "cacheReadTokens": 252321, "totalTokens": 345222, "uncachedTokens": 92901, "verified": true },
       "codeMode": { "elapsedSeconds": 55.47, "inputTokens": 33338, "outputTokens": 6791, "cacheReadTokens": 80312, "totalTokens": 120441, "uncachedTokens": 40129, "verified": true },
       "savings": { "uncachedPct": 56.8, "outputPct": -80.7, "totalPct": 65.1, "speedupX": 1.1 }
+    },
+    {
+      "name": "T7: 60-File Monorepo Security & TODO Audit",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 70.74, "inputTokens": 57164, "outputTokens": 5632, "cacheReadTokens": 79756, "totalTokens": 142552, "uncachedTokens": 62796, "verified": true },
+      "codeMode": { "elapsedSeconds": 53.11, "inputTokens": 22327, "outputTokens": 7176, "cacheReadTokens": 14962, "totalTokens": 44465, "uncachedTokens": 29503, "verified": true },
+      "savings": { "uncachedPct": 53.0, "outputPct": -27.4, "totalPct": 68.8, "speedupX": 1.33 }
+    },
+    {
+      "name": "T8: 5,000-Line 5-Service Log Correlation",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 55.14, "inputTokens": 216992, "outputTokens": 5248, "cacheReadTokens": 42076, "totalTokens": 264316, "uncachedTokens": 222240, "verified": true },
+      "codeMode": { "elapsedSeconds": 64.77, "inputTokens": 41996, "outputTokens": 10479, "cacheReadTokens": 0, "totalTokens": 52475, "uncachedTokens": 52475, "verified": true },
+      "savings": { "uncachedPct": 76.4, "outputPct": -99.7, "totalPct": 80.1, "speedupX": 0.85 }
+    },
+    {
+      "name": "T9: 30-File Conditional License Header Fix",
+      "model": "Gemini Flash",
+      "baseline": { "elapsedSeconds": 65.0, "inputTokens": 33342, "outputTokens": 4992, "cacheReadTokens": 89968, "totalTokens": 128302, "uncachedTokens": 38334, "verified": true },
+      "codeMode": { "elapsedSeconds": 47.05, "inputTokens": 21997, "outputTokens": 2112, "cacheReadTokens": 44965, "totalTokens": 69074, "uncachedTokens": 24109, "verified": true },
+      "savings": { "uncachedPct": 37.1, "outputPct": 57.7, "totalPct": 46.2, "speedupX": 1.38 }
     }
   ],
   "combined": {
-    "baselineUncached": 511188,
-    "codeModeUncached": 236029,
-    "uncachedSavingsPct": 53.8,
-    "baselineTotal": 1509566,
-    "codeModeTotal": 758497,
-    "totalSavingsPct": 49.8
+    "baselineUncached": 834558,
+    "codeModeUncached": 342116,
+    "uncachedSavingsPct": 59.0,
+    "baselineTotal": 2044736,
+    "codeModeTotal": 924511,
+    "totalSavingsPct": 54.8,
+    "baselineElapsedSeconds": 515.5,
+    "codeModeElapsedSeconds": 462.1
   }
 }
