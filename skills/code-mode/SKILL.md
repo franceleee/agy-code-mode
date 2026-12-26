@@ -42,6 +42,7 @@ node "$env:USERPROFILE\.gemini\config\plugins\agy-code-mode\bin\cm.mjs" --cwd "C
 - `cm git` — branch, short status, diff `--stat`, recent commits
 - `cm tools [query]` — list toolkit helpers
 - `cm describe <tool1,tool2>` — show exact method signatures
+- `cm stats` — estimated tokens saved (today / last 7 days / all time)
 
 ## Injected Toolkit API (`cm`)
 

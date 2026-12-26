@@ -86,11 +86,41 @@ function formatOutput(value, maxOut, pretty) {
   return text;
 }
 
+const LOG_PATH = path.join(os.homedir(), '.gemini', 'cache', 'agy-code-mode-runs.jsonl');
+
+async function computeStats() {
+  let raw = '';
+  try {
+    raw = await fs.readFile(LOG_PATH, 'utf8');
+  } catch {
+    return { runs: 0, note: `No runs logged yet (${LOG_PATH})` };
+  }
+  const rows = raw.split(/\r?\n/).filter(Boolean).map((l) => {
+    try { return JSON.parse(l); } catch { return null; }
+  }).filter(Boolean);
+  const now = Date.now();
+  const sum = (list, key) => list.reduce((s, r) => s + (Number(r[key]) || 0), 0);
+  const window = (days) => rows.filter((r) => now - Date.parse(r.ts) <= days * 86_400_000);
+  const summarize = (list) => ({
+    runs: list.length,
+    rawCharsScanned: sum(list, 'scannedChars'),
+    charsReturned: sum(list, 'outChars'),
+    estTokensAvoided: sum(list, 'estTokensAvoided'),
+    estTokensReturned: sum(list, 'estTokens'),
+  });
+  return {
+    logPath: LOG_PATH,
+    today: summarize(window(1)),
+    last7Days: summarize(window(7)),
+    allTime: summarize(rows),
+    method: 'estTokensAvoided = (raw chars scanned by cm - chars returned) / 4. Approximates tool output that native read_file/grep calls would have put into context. It does not count the extra turns saved, so real savings are usually higher.',
+  };
+}
+
 async function logTelemetry(entry) {
   try {
-    const cacheDir = path.join(os.homedir(), '.gemini', 'cache');
-    await fs.mkdir(cacheDir, { recursive: true });
-    const logPath = path.join(cacheDir, 'agy-code-mode-runs.jsonl');
+    await fs.mkdir(path.dirname(LOG_PATH), { recursive: true });
+    const logPath = LOG_PATH;
     await fs.appendFile(logPath, JSON.stringify(entry) + '\n', 'utf8');
   } catch {
     // Telemetry is best-effort only
@@ -112,6 +142,8 @@ async function runSubcommand(cmd, rest, toolkit) {
       return toolkit.searchTools(rest[0] || '');
     case 'describe':
       return toolkit.describeTools((rest[0] || '').split(',').filter(Boolean));
+    case 'stats':
+      return computeStats();
     case 'help':
     case '--help':
     case '-h':
@@ -128,6 +160,7 @@ async function runSubcommand(cmd, rest, toolkit) {
         '  cm git                               Branch, status, diff --stat, recent commits',
         '  cm tools [query]                     List available toolkit helpers',
         '  cm describe <tool1,tool2>            Show full signatures for specific helpers',
+        '  cm stats                             Estimated tokens saved (today / 7 days / all time)',
         '',
         'Flags: --cwd <dir>  --max-out <chars=8000>  --timeout <ms=30000>  --allow-writes  --pretty',
       ].join('\n');
@@ -198,14 +231,18 @@ async function main() {
     const out = formatOutput(result, opts.maxOut, opts.pretty);
     if (out) process.stdout.write(out + '\n');
 
-    if (!opts.noLog) {
+    if (!opts.noLog && !['sub:stats', 'sub:help', 'sub:tools', 'sub:describe'].includes(mode)) {
+      const scanned = toolkit.usage.bytesScanned;
       await logTelemetry({
         ts: new Date().toISOString(),
         mode,
         cwd: path.basename(toolkit.cwd),
         ms: Date.now() - started,
+        filesRead: toolkit.usage.filesRead,
+        scannedChars: scanned,
         outChars: out.length,
         estTokens: Math.ceil(out.length / 4),
+        estTokensAvoided: Math.max(0, Math.ceil((scanned - out.length) / 4)),
       });
     }
   } catch (err) {

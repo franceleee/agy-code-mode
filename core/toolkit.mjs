@@ -181,6 +181,8 @@ export function createToolkit(options = {}) {
   const allowWrites = Boolean(options.allowWrites);
   const confineToCwd = options.confineToCwd !== false;
   const maxFileBytes = options.maxFileBytes || 1_048_576; // 1 MB default per text file read
+  // Tracks raw data scanned off-context (what native tool calls would have pulled into context)
+  const usage = { bytesScanned: 0, filesRead: 0 };
 
   function assertWritable(opName) {
     if (!allowWrites) {
@@ -279,6 +281,8 @@ export function createToolkit(options = {}) {
       throw new Error(`File too large (${st.size} bytes): pass startLine/endLine or larger maxBytes for ${filePath}`);
     }
     const raw = await fs.readFile(abs, 'utf8');
+    usage.bytesScanned += raw.length;
+    usage.filesRead += 1;
     let result = raw;
     if (opts.startLine || opts.endLine) {
       const lines = raw.split(/\r?\n/);
@@ -334,6 +338,8 @@ export function createToolkit(options = {}) {
           if (st.size > maxFileBytes) continue;
           const buf = await fs.readFile(abs);
           if (buf.includes(0)) continue; // skip binary files
+          usage.bytesScanned += buf.length;
+          usage.filesRead += 1;
           const lines = buf.toString('utf8').split(/\r?\n/);
           for (let i = 0; i < lines.length; i++) {
             if (regex.test(lines[i])) {
@@ -401,6 +407,8 @@ export function createToolkit(options = {}) {
   async function logFilter(filePath, opts = {}) {
     const abs = resolvePath(cwd, filePath, confineToCwd);
     const raw = await fs.readFile(abs, 'utf8');
+    usage.bytesScanned += raw.length;
+    usage.filesRead += 1;
     const lines = raw.split(/\r?\n/).filter((l) => l.length > 0);
     const levelRe = opts.level ? new RegExp(`\\b${opts.level}\\b`, 'i') : null;
     const patRe = opts.pattern
@@ -541,6 +549,7 @@ export function createToolkit(options = {}) {
   return {
     cwd,
     allowWrites,
+    usage,
     glob,
     fileTree,
     readFile,

@@ -111,6 +111,20 @@ test('toolkit: write guardrail blocks writes by default and allows with allowWri
   }
 });
 
+test('toolkit: usage tracks raw bytes scanned off-context', async () => {
+  const dir = await makeTempProject();
+  try {
+    const tk = createToolkit({ cwd: dir });
+    assert.equal(tk.usage.bytesScanned, 0);
+    await tk.multiRead(['src/routes/users.js', 'src/routes/billing.js']);
+    await tk.logFilter('logs/app.log', { level: 'ERROR' });
+    assert.equal(tk.usage.filesRead, 3);
+    assert.ok(tk.usage.bytesScanned > 300);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('toolkit: path confinement blocks escaping workspace root', async () => {
   const dir = await makeTempProject();
   try {
