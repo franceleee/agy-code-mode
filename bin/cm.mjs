@@ -86,25 +86,65 @@ function formatOutput(value, maxOut, pretty) {
   return text;
 }
 
-const LOG_PATH = path.join(os.homedir(), '.gemini', 'cache', 'agy-code-mode-runs.jsonl');
+const HOST_TAG = os.hostname().replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase();
+const LOG_DIR = process.env.AGY_CM_LOG_DIR || path.join(os.homedir(), '.gemini', 'cache');
+const LOG_PATH = path.join(LOG_DIR, `agy-code-mode-runs-${HOST_TAG}.jsonl`);
 
 function formatDuration(sec) {
   if (sec < 60) return `${sec}s`;
-  const m = Math.floor(sec / 60);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
+  if (h > 0) return `${h}h ${m}m`;
   return s ? `${m}m ${s}s` : `${m}m`;
 }
 
-async function computeStats() {
-  let raw = '';
-  try {
-    raw = await fs.readFile(LOG_PATH, 'utf8');
-  } catch {
-    return { runs: 0, note: `No runs logged yet (${LOG_PATH})` };
+async function readAllLogRows() {
+  const dirsToCheck = new Set([LOG_DIR, path.join(os.homedir(), '.gemini', 'cache')]);
+  const rows = [];
+  for (const dir of dirsToCheck) {
+    let entries;
+    try {
+      entries = await fs.readdir(dir);
+    } catch {
+      continue;
+    }
+    const logFiles = entries.filter((f) => /^agy-code-mode-runs(?:-[^.]+)?\.jsonl$/i.test(f));
+    for (const file of logFiles) {
+      const m = file.match(/^agy-code-mode-runs-(.+)\.jsonl$/i);
+      const inferredHost = m ? m[1] : HOST_TAG;
+      try {
+        const raw = await fs.readFile(path.join(dir, file), 'utf8');
+        for (const line of raw.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          try {
+            const obj = JSON.parse(line);
+            if (!obj.host) obj.host = inferredHost;
+            rows.push(obj);
+          } catch {
+            // skip malformed line
+          }
+        }
+      } catch {
+        // ignore unreadable file
+      }
+    }
   }
-  const rows = raw.split(/\r?\n/).filter(Boolean).map((l) => {
-    try { return JSON.parse(l); } catch { return null; }
-  }).filter(Boolean);
+  // Deduplicate identical (ts, host, mode, outChars) in case local + shared overlap
+  const seen = new Set();
+  return rows.filter((r) => {
+    const k = `${r.ts}|${r.host}|${r.mode}|${r.outChars}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+async function computeStats() {
+  const rows = await readAllLogRows();
+  if (rows.length === 0) {
+    return { logDir: LOG_DIR, runs: 0, note: `No runs logged yet (${LOG_PATH})` };
+  }
   const now = Date.now();
   const sum = (list, key) => list.reduce((s, r) => s + (Number(r[key]) || 0), 0);
   const window = (days) => rows.filter((r) => now - Date.parse(r.ts) <= days * 86_400_000);
@@ -122,13 +162,43 @@ async function computeStats() {
       estSecondsSaved: secSaved,
     };
   };
+  const hosts = [...new Set(rows.map((r) => r.host || HOST_TAG))].sort();
+  const byHost = Object.fromEntries(hosts.map((h) => [h, summarize(rows.filter((r) => (r.host || HOST_TAG) === h))]));
   return {
-    logPath: LOG_PATH,
+    logDir: LOG_DIR,
+    thisHost: HOST_TAG,
     today: summarize(window(1)),
     last7Days: summarize(window(7)),
     allTime: summarize(rows),
+    byHost,
     method: 'estTokensAvoided = (raw chars scanned - chars returned) / 4. estTurnsSaved estimates avoided sequential read/grep rounds; estSecondsSaved = estTurnsSaved * 5s (conservative).',
   };
+}
+
+async function renderDashboard() {
+  const s = await computeStats();
+  const bar = '======================================================';
+  if (!s.allTime) {
+    return [bar, '  CODE MODE SAVINGS', bar, '  No runs logged yet. Use Gemini on a big task first!', bar].join('\n');
+  }
+  const fmtRow = (label, d) =>
+    `  ${label.padEnd(13)} ${String(d.runs).padStart(4)} runs  |  ~${d.estTokensAvoided.toLocaleString().padStart(9)} tokens saved  |  ~${d.estTimeSaved} saved`;
+  const lines = [
+    bar,
+    '  CODE MODE SAVINGS — ALL PCs COMBINED',
+    bar,
+    fmtRow('Today:', s.today),
+    fmtRow('Last 7 days:', s.last7Days),
+    fmtRow('All time:', s.allTime),
+    '',
+    '  By PC (All Time):',
+  ];
+  for (const [host, d] of Object.entries(s.byHost)) {
+    const tag = host === s.thisHost ? `${host} (this PC)` : host;
+    lines.push(`    - ${tag.padEnd(24)} ${String(d.runs).padStart(4)} runs | ~${d.estTokensAvoided.toLocaleString().padStart(8)} tokens | ~${d.estTimeSaved}`);
+  }
+  lines.push('', `  Log folder: ${s.logDir}`, bar);
+  return lines.join('\n');
 }
 
 async function logTelemetry(entry) {
@@ -158,6 +228,8 @@ async function runSubcommand(cmd, rest, toolkit) {
       return toolkit.describeTools((rest[0] || '').split(',').filter(Boolean));
     case 'stats':
       return computeStats();
+    case 'dashboard':
+      return renderDashboard();
     case 'help':
     case '--help':
     case '-h':
@@ -174,7 +246,8 @@ async function runSubcommand(cmd, rest, toolkit) {
         '  cm git                               Branch, status, diff --stat, recent commits',
         '  cm tools [query]                     List available toolkit helpers',
         '  cm describe <tool1,tool2>            Show full signatures for specific helpers',
-        '  cm stats                             Estimated tokens saved (today / 7 days / all time)',
+        '  cm stats                             Estimated tokens & time saved (JSON)',
+        '  cm dashboard                         Plain-English savings scoreboard (all PCs)',
         '',
         'Flags: --cwd <dir>  --max-out <chars=8000>  --timeout <ms=30000>  --allow-writes  --pretty',
       ].join('\n');
@@ -245,7 +318,7 @@ async function main() {
     const out = formatOutput(result, opts.maxOut, opts.pretty);
     if (out) process.stdout.write(out + '\n');
 
-    if (!opts.noLog && !['sub:stats', 'sub:help', 'sub:tools', 'sub:describe'].includes(mode)) {
+    if (!opts.noLog && !['sub:stats', 'sub:dashboard', 'sub:help', 'sub:tools', 'sub:describe'].includes(mode)) {
       const scanned = toolkit.usage.bytesScanned;
       const filesRead = toolkit.usage.filesRead;
       const turnsFromFiles = Math.max(0, Math.ceil(filesRead / 4) - 1);
@@ -253,6 +326,7 @@ async function main() {
       const estTurnsSaved = Math.max(turnsFromFiles, turnsFromChunks);
       await logTelemetry({
         ts: new Date().toISOString(),
+        host: HOST_TAG,
         mode,
         cwd: path.basename(toolkit.cwd),
         ms: Date.now() - started,
