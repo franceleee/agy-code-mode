@@ -6,23 +6,41 @@ Instead of burning 10–15 sequential tool-call turns and replaying raw file/log
 
 ---
 
-## Real-World Live Benchmarks (10 Suites — All 20 Agents 100% Verified on Disk)
+## Real-World Live Benchmarks (16 Suites — 32 Verified Live Runs, Wins & Losses Included)
 
-We tested `agy-code-mode` head-to-head against native Antigravity tools across **10 live jobs** — from small edits to 60-file monorepo scans, 30-file conditional patches, and 5,000-line multi-service log tracing (`benchmark/live-ab-results.json`):
+We tested `agy-code-mode` head-to-head against native Antigravity tools across **16 real-world coding & debugging jobs** (`benchmark/live-ab-results.json`), including jobs where Code Mode was **worse** so the trade-offs are 100% transparent:
 
-| Job | Model | Uncached Tokens (Before → After) | Uncached Savings | Total Tokens incl. Cache | Time |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **9-File Small Edit** (12 small files) | Flash | 30,436 → 35,928 | +18.0% *(native wins)* | 81,858 → 130,713 | 27.3s → 38.6s |
-| **10,000-Row JSONL (1 file, PowerShell vs cm)** | Flash | 22,413 → 29,509 | +31.7% *(shell 1-liner wins)* | 49,697 → 97,719 | 26.7s → 32.8s |
-| **40-File Multi-Lang Dead-Code Audit** | Flash | 34,930 → 31,590 | **-9.6% saved** | 79,243 → 102,338 | 38.3s → 44.8s |
-| **24-File Cross-Codebase Rename** | Flash | 39,964 → 30,498 | **-23.7% saved** | 99,811 → 107,814 | 34.2s → 35.1s |
-| **30-File Conditional License Header Fix** | Flash | 38,334 → 24,109 | **-37.1% saved** | 128,302 → 69,074 (**-46.2%**) | 65.0s → 47.1s |
-| **60-File Monorepo Security & TODO Audit** | Flash | 62,796 → 29,503 | **-53.0% saved** | 142,552 → 44,465 (**-68.8%**) | 70.7s → 53.1s |
-| **1,800-Line Build Log + 20-File Fix** | Flash | 92,901 → 40,129 | **-56.8% saved** | 345,222 → 120,441 (**-65.1%**) | 61.0s → 55.5s |
-| **24-Module + 2,440-Line Log Audit** | Neon | 147,228 → 35,018 | **-76.2% saved** | 205,795 → 107,135 (**-47.9%**) | 90.7s → 54.9s |
-| **5,000-Line 5-Service Log Correlation** | Flash | 222,240 → 52,475 | **-76.4% saved** | 264,316 → 52,475 (**-80.1%**) | 55.1s → 64.8s |
-| **2,500-Line Log Debug + Patch** | Flash | 143,316 → 33,357 | **-76.7% saved** | 647,940 → 92,337 (**-85.7%**) | 46.6s → 35.7s |
-| **Combined (All 10 Live Tests)** | — | **834,558 → 342,116** | **-59.0% saved** | **2,044,736 → 924,511 (-54.8%)** | **515.5s → 462.1s** |
+### Where Code Mode Wins Big (9 of 16 jobs — 41% to 86% total token savings)
+| Job | Model | Uncached Tokens (Before → After) | Uncached Savings | Total Tokens incl. Cache |
+| :--- | :---: | :---: | :---: | :---: |
+| **2,500-Line Log Debug + Patch** (T3) | Flash | 143,316 → 33,357 | **-76.7%** | 647,940 → 92,337 (**-85.7%**) |
+| **5,000-Line 5-Service Log Trace** (T8) | Flash | 222,240 → 52,475 | **-76.4%** | 264,316 → 52,475 (**-80.1%**) |
+| **Messy 110-File Feature-Flag Audit** (T15) | Flash | 60,920 → 24,001 | **-60.6%** | 208,016 → 56,158 (**-73.0%**) |
+| **60-File Monorepo Security & TODO Scan** (T7) | Flash | 62,796 → 29,503 | **-53.0%** | 142,552 → 44,465 (**-68.8%**) |
+| **1,800-Line Build Log + 20-File Fix** (T6) | Flash | 92,901 → 40,129 | **-56.8%** | 345,222 → 120,441 (**-65.1%**) |
+| **3-Turn Persistent Chat** (T10) | Flash | 219,640 → 105,911 | **-51.8%** | 572,680 → 283,507 (**-50.5%**) |
+| **24-Module + 2,440-Line Log Audit** | Neon | 147,228 → 35,018 | **-76.2%** | 205,795 → 107,135 (**-47.9%**) |
+| **30-File Conditional Header Fix** (T9) | Flash | 38,334 → 24,109 | **-37.1%** | 128,302 → 69,074 (**-46.2%**) |
+| **35-Commit Git Regression Hunt** (T14) | Flash | 27,477 → 22,011 | **-19.9%** | 83,891 → 49,225 (**-41.3%**) |
+
+### Mixed / Break-Even (4 of 16 jobs)
+| Job | Uncached Savings | Total Tokens incl. Cache | Why |
+| :--- | :---: | :---: | :--- |
+| **24-File Rename** (T2) | **-23.7%** | +8.0% | Native parallel edits kept total close |
+| **40-File Multi-Lang Dead Code** (T4) | **-9.6%** | +29.1% | Extra turn reading `SKILL.md` before rule tuning |
+| **25-Caller Signature Refactor** (T13) | **-7.4%** | +12.0% | Native parallel `edit_file` handled 25 small edits well |
+| **Noisy Test Debug Loop** (T11) | +14.9% | **-2.0%** | Antigravity already truncates huge stdout automatically |
+
+### Where Code Mode Was a Detriment — Native Tools Win (3 of 16 jobs)
+| Job | Uncached Cost | Total Tokens incl. Cache | Why Native Tools Won |
+| :--- | :---: | :---: | :--- |
+| **9-File Small Edit** (T1) | +18.0% worse | +59.7% worse | Parallel `read_file`/`edit_file` is faster & cheaper on <15 small files |
+| **6-Layer Bug Trace** (T12) | +19.1% worse | +25.9% worse | Following imports only touched 5 small files (skipped 35 decoys) |
+| **Single 10k-Row JSONL File** (T5) | +31.7% worse | +96.6% worse | A 1-line native shell command avoided loading `SKILL.md` |
+
+**Grand Total Across All 16 Live Jobs (including all losses):**
+- **Fresh (uncached) tokens:** `1,241,008 → 600,492` (**-51.6% saved**)
+- **Total tokens (including cache):** `3,274,128 → 1,724,227` (**-47.3% saved**)
 
 **Automatic Smart Routing (`rules/AGENTS.md`):** Based on these measurements, the plugin automatically uses native parallel tools for small jobs (<15 small files) and switches to `cm` for large logs/files (500+ lines), repo-wide audits, and bulk 15+ file edits. Run `cm stats` anytime to see estimated **tokens saved and time saved** locally.
 
