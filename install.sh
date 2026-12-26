@@ -7,7 +7,6 @@ SHIM_DIR="$HOME/.local/bin"
 SHIM_PATH="$SHIM_DIR/cm"
 
 echo "Installing agy-code-mode plugin to $PLUGIN_DIR ..."
-rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR" "$SHIM_DIR"
 
 cp "$REPO_ROOT/plugin.json" "$REPO_ROOT/README.md" "$REPO_ROOT/LICENSE" "$PLUGIN_DIR/"

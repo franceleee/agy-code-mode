@@ -11,9 +11,7 @@ $shimPath = Join-Path $shimDir "cm.cmd"
 
 Write-Host "Installing agy-code-mode plugin to $pluginDir ..."
 
-if (Test-Path $pluginDir) {
-    Remove-Item -Recurse -Force $pluginDir
-}
+# Overwrite in place (Antigravity may hold plugin files open while running, so never delete the folder)
 New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
 
 # Copy only plugin runtime files (exclude .git, benchmark, test)
