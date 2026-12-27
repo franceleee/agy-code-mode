@@ -17,6 +17,7 @@
  */
 
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createToolkit } from '../core/toolkit.mjs';
@@ -87,7 +88,21 @@ function formatOutput(value, maxOut, pretty) {
 }
 
 const HOST_TAG = os.hostname().replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase();
-const LOG_DIR = process.env.AGY_CM_LOG_DIR || path.join(os.homedir(), '.gemini', 'cache');
+const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.gemini', 'cache');
+
+function resolveLogDir() {
+  if (process.env.AGY_CM_LOG_DIR) return process.env.AGY_CM_LOG_DIR;
+  try {
+    const cfgPath = path.join(DEFAULT_CACHE_DIR, 'agy-code-mode-config.json');
+    const cfg = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
+    if (cfg && typeof cfg.logDir === 'string' && cfg.logDir.trim()) return cfg.logDir.trim();
+  } catch {
+    // No local config override; fall back to default cache dir
+  }
+  return DEFAULT_CACHE_DIR;
+}
+
+const LOG_DIR = resolveLogDir();
 const LOG_PATH = path.join(LOG_DIR, `agy-code-mode-runs-${HOST_TAG}.jsonl`);
 
 function formatDuration(sec) {
