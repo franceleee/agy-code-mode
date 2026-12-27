@@ -344,11 +344,10 @@ export function createToolkit(options = {}) {
           if (st.size > maxFileBytes) continue;
           const buf = await fs.readFile(abs);
           if (buf.includes(0)) continue; // skip binary files
-          usage.bytesScanned += buf.length;
-          usage.filesRead += 1;
           const lines = buf.toString('utf8').split(/\r?\n/);
           for (let i = 0; i < lines.length; i++) {
             if (regex.test(lines[i])) {
+              usage.bytesScanned += lines[i].length + rel.length + 12; // only the matched line a normal grep would dump
               const hit = { file: rel, line: i + 1, text: lines[i].trim() };
               if (contextLines > 0) {
                 const s = Math.max(0, i - contextLines);

@@ -120,6 +120,12 @@ test('toolkit: usage tracks raw bytes scanned off-context', async () => {
     await tk.logFilter('logs/app.log', { level: 'ERROR' });
     assert.equal(tk.usage.filesRead, 3);
     assert.ok(tk.usage.bytesScanned > 300);
+
+    // grep must NOT count full non-matching file bodies as bytesScanned or filesRead
+    const tkGrep = createToolkit({ cwd: dir });
+    await tkGrep.grep('TODO', { glob: '**/*.js' });
+    assert.equal(tkGrep.usage.filesRead, 0);
+    assert.ok(tkGrep.usage.bytesScanned < 120);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
