@@ -1,6 +1,12 @@
 # Portable Windows installer for agy-code-mode
 # Copies the Antigravity plugin bundle to %USERPROFILE%\.gemini\config\plugins\agy-code-mode
 # and installs a `cm.cmd` shim into %USERPROFILE%\.local\bin (added to User PATH if missing).
+# Optionally creates a Desktop shortcut for the live HTML monitor (`cm web`) ONLY with user consent.
+
+param(
+    [switch]$WithShortcut,
+    [switch]$NoShortcut
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -75,4 +81,31 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "Installed agy-code-mode successfully!"
 Write-Host "  Plugin: $pluginDir"
-Write-Host "  CLI:    $shimPath (run 'cm help' in any new terminal)"
+Write-Host "  CLI:    $shimPath (run 'cm help' or 'cm web' in any new terminal)"
+
+# Optional 1-click Desktop shortcut for the live HTML monitor (explicit user consent only)
+$createShortcut = $false
+if ($WithShortcut) {
+    $createShortcut = $true
+} elseif (-not $NoShortcut -and [Environment]::UserInteractive) {
+    try {
+        $ans = Read-Host "Create a 1-click 'Code Mode Stats' Desktop shortcut for the live HTML monitor? (y/N)"
+        if ($ans -match '^(y|yes)$') { $createShortcut = $true }
+    } catch {
+        $createShortcut = $false
+    }
+}
+
+if ($createShortcut) {
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    $lnk = Join-Path $desktop "Code Mode Stats.lnk"
+    $ws = New-Object -ComObject WScript.Shell
+    $sc = $ws.CreateShortcut($lnk)
+    $sc.TargetPath = "powershell.exe"
+    $sc.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "$env:Path = [Environment]::GetEnvironmentVariable(''Path'',''User'') + '';'' + [Environment]::GetEnvironmentVariable(''Path'',''Machine''); cm web"'
+    $sc.WindowStyle = 7
+    $sc.Description = "Open Code Mode Live HTML Savings Monitor"
+    $sc.IconLocation = "shell32.dll,21"
+    $sc.Save()
+    Write-Host "  Shortcut: $lnk"
+}

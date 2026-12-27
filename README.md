@@ -42,7 +42,20 @@ We tested `agy-code-mode` head-to-head against native Antigravity tools across *
 - **Fresh (uncached) tokens:** `1,241,008 → 600,492` (**-51.6% saved**)
 - **Total tokens (including cache):** `3,274,128 → 1,724,227` (**-47.3% saved**)
 
-**Always-On Default (`rules/AGENTS.md`):** Threshold is **0** — the plugin defaults to `cm` for file reads, searches, symbol scans, git checks, and log filtering whenever practical (writes remain locked behind `--allow-writes` until explicit user approval). Run `cm dashboard` or `cm stats` anytime to see estimated **tokens saved and time saved** locally.
+**Always-On Default (`rules/AGENTS.md`):** Threshold is **0** — the plugin defaults to `cm` for file reads, searches, symbol scans, git checks, and log filtering whenever practical (writes remain locked behind `--allow-writes` until explicit user approval).
+
+---
+
+## Live HTML Savings Monitor (`cm web`)
+
+Track your real token and time savings locally in a live dark-mode HTML dashboard (`http://127.0.0.1:4789`, auto-refreshes every 5 seconds, zero dependencies):
+
+![Code Mode Savings Monitor](./assets/dashboard-preview.png)
+
+- **Context-first KPIs:** Shows **Tokens Kept Out of Chat** out of **Total Raw Tokens** (% compressed) right next to your **Total Antigravity Tokens Used** (from local Antigravity transcripts) so savings always have real context.
+- **Rich breakdowns:** Plain-English summary, switchable **24-hour / 14-day** charts, per-PC cards, read vs. write split, speed percentiles (median / avg / p95), reliability, top projects, top 5 single-run wins, and a searchable 50-run history table.
+- **Multi-PC sync (optional):** Set `AGY_CM_LOG_DIR` or `{ "logDir": "..." }` in `~/.gemini/cache/agy-code-mode-config.json` to a synced folder (Drive/OneDrive/Dropbox). Each PC writes its own `agy-code-mode-runs-<HOST>.jsonl` file (zero sync conflicts) and `cm web` aggregates all PCs automatically.
+- **Opt-in Desktop shortcut (Windows):** `install.ps1` asks for your consent (`y/N`, or pass `-WithShortcut`) to create a 1-click **`Code Mode Stats`** Desktop shortcut that launches `cm web` silently in your browser.
 
 ### Automated Synthetic Suite (`node benchmark/run-benchmark.mjs`)
 Across 3 multi-file tasks on a 36-module codebase + 3,500-line log (`benchmark/results.json`):
