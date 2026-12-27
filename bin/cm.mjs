@@ -94,7 +94,7 @@ function resolveLogDir() {
   if (process.env.AGY_CM_LOG_DIR) return process.env.AGY_CM_LOG_DIR;
   try {
     const cfgPath = path.join(DEFAULT_CACHE_DIR, 'agy-code-mode-config.json');
-    const cfg = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
+    const cfg = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
     if (cfg && typeof cfg.logDir === 'string' && cfg.logDir.trim()) return cfg.logDir.trim();
   } catch {
     // No local config override; fall back to default cache dir
