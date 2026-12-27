@@ -126,6 +126,11 @@ test('toolkit: usage tracks raw bytes scanned off-context', async () => {
     await tkGrep.grep('TODO', { glob: '**/*.js' });
     assert.equal(tkGrep.usage.filesRead, 0);
     assert.ok(tkGrep.usage.bytesScanned < 120);
+
+    // line-sliced readFile must only count the sliced lines, not the full file
+    const tkSlice = createToolkit({ cwd: dir });
+    const sliceText = await tkSlice.readFile('src/routes/users.js', { startLine: 1, endLine: 2 });
+    assert.equal(tkSlice.usage.bytesScanned, sliceText.length);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

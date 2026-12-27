@@ -285,8 +285,6 @@ export function createToolkit(options = {}) {
       throw new Error(`File too large (${st.size} bytes): pass startLine/endLine or larger maxBytes for ${filePath}`);
     }
     const raw = await fs.readFile(abs, 'utf8');
-    usage.bytesScanned += raw.length;
-    usage.filesRead += 1;
     let result = raw;
     if (opts.startLine || opts.endLine) {
       const lines = raw.split(/\r?\n/);
@@ -294,6 +292,9 @@ export function createToolkit(options = {}) {
       const end = Math.min(lines.length, opts.endLine || lines.length);
       result = lines.slice(start - 1, end).join('\n');
     }
+    // Count only the text actually requested (slice if startLine/endLine given, else full file)
+    usage.bytesScanned += result.length;
+    usage.filesRead += 1;
     if (opts.maxChars && result.length > opts.maxChars) {
       result = result.slice(0, opts.maxChars) + `\n... [truncated ${result.length - opts.maxChars} chars]`;
     }
