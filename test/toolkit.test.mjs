@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createToolkit } from '../core/toolkit.mjs';
+import { startDashboardServer } from '../core/dashboard-server.mjs';
 
 const CM_BIN = path.resolve(import.meta.dirname, '..', 'bin', 'cm.mjs');
 
@@ -167,5 +168,33 @@ test('CLI: stdin execution, subcommands, and output truncation', async () => {
     assert.match(truncOut, /\[cm truncated/);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('dashboard server: serves HTML, /api/stats, and /health headlessly', async () => {
+  const sampleStats = async () => ({
+    logDir: '/tmp/test',
+    thisHost: 'TEST-PC',
+    allTime: { runs: 2, okRuns: 2, errRuns: 0, estTokensAvoided: 5000, estTimeSaved: '10s' },
+    today: { runs: 2, okRuns: 2, errRuns: 0, estTokensAvoided: 5000, estTimeSaved: '10s' },
+    last7Days: { runs: 2, okRuns: 2, errRuns: 0, estTokensAvoided: 5000, estTimeSaved: '10s' },
+    byHost: {},
+    topProjects: [],
+    topOps: [],
+    hourly: [],
+    daily: [],
+    biggestRuns: [],
+    recentRuns: [],
+  });
+  const info = await startDashboardServer(sampleStats, { port: 0, open: false });
+  try {
+    const h = await fetch(`${info.url}/health`);
+    assert.equal(h.status, 200);
+    const html = await (await fetch(`${info.url}/`)).text();
+    assert.match(html, /Code Mode Savings Monitor/);
+    const json = await (await fetch(`${info.url}/api/stats`)).json();
+    assert.equal(json.allTime.estTokensAvoided, 5000);
+  } finally {
+    info.server.close();
   }
 });

@@ -21,6 +21,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createToolkit } from '../core/toolkit.mjs';
+import { startDashboardServer } from '../core/dashboard-server.mjs';
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
@@ -168,7 +169,13 @@ function formatLocalTime(iso) {
   return d.toLocaleString(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-async function computeStats() {
+function percentile(sorted, p) {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+async function computeStats(recentLimit = 5) {
   const rows = await readAllLogRows();
   if (rows.length === 0) {
     return { logDir: LOG_DIR, runs: 0, note: `No runs logged yet (${LOG_PATH})` };
@@ -181,12 +188,18 @@ async function computeStats() {
     const scanned = sum(list, 'scannedChars');
     const returned = sum(list, 'outChars');
     const okRuns = list.filter((r) => r.ok !== false).length;
-    const avgMs = list.length ? Math.round(sum(list, 'ms') / list.length) : 0;
+    const errRuns = list.length - okRuns;
+    const writeRuns = list.filter((r) => r.allowWrites || (r.filesEdited || 0) + (r.filesWritten || 0) > 0).length;
+    const msVals = list.map((r) => Number(r.ms) || 0).sort((a, b) => a - b);
+    const avgMs = msVals.length ? Math.round(msVals.reduce((a, b) => a + b, 0) / msVals.length) : 0;
     const compressionPct = scanned > 0 ? Number(Math.max(0, (1 - returned / scanned) * 100).toFixed(1)) : 0;
     const latest = list.reduce((max, r) => (!max || (r.ts || '') > max ? r.ts : max), null);
     return {
       runs: list.length,
       okRuns,
+      errRuns,
+      readOnlyRuns: list.length - writeRuns,
+      writeRuns,
       filesRead: sum(list, 'filesRead'),
       filesEdited: sum(list, 'filesEdited'),
       filesWritten: sum(list, 'filesWritten'),
@@ -199,6 +212,10 @@ async function computeStats() {
       estTimeSaved: formatDuration(secSaved),
       estSecondsSaved: secSaved,
       avgMs,
+      medianMs: percentile(msVals, 50),
+      p95Ms: percentile(msVals, 95),
+      fastestMs: msVals[0] || 0,
+      slowestMs: msVals[msVals.length - 1] || 0,
       lastActive: latest,
     };
   };
@@ -206,7 +223,7 @@ async function computeStats() {
   const hosts = [...new Set(rows.map((r) => r.host || HOST_TAG))].sort();
   const byHost = Object.fromEntries(hosts.map((h) => [h, summarize(rows.filter((r) => (r.host || HOST_TAG) === h))]));
 
-  // Top projects by tokens avoided (then runs)
+  // Top projects (up to 12) by tokens avoided, then runs
   const projMap = new Map();
   for (const r of rows) {
     const p = r.cwd || 'unknown';
@@ -216,7 +233,7 @@ async function computeStats() {
   const topProjects = Array.from(projMap.entries())
     .map(([project, list]) => ({ project, ...summarize(list) }))
     .sort((a, b) => b.estTokensAvoided - a.estTokensAvoided || b.runs - a.runs)
-    .slice(0, 5);
+    .slice(0, 12);
 
   // Top toolkit operations across all runs
   const opCounts = {};
@@ -229,13 +246,59 @@ async function computeStats() {
   }
   const topOps = Object.entries(opCounts)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
+    .slice(0, 12)
     .map(([op, count]) => ({ op, count }));
 
-  // Most recent 5 runs
+  // Hourly buckets (last 24h)
+  const hourly = [];
+  for (let h = 23; h >= 0; h--) {
+    const start = now - (h + 1) * 3_600_000;
+    const end = now - h * 3_600_000;
+    const bucket = rows.filter((r) => { const t = Date.parse(r.ts); return t >= start && t < end; });
+    const d = new Date(end);
+    hourly.push({
+      label: `${String(d.getHours()).padStart(2, '0')}:00`,
+      runs: bucket.length,
+      tokensSaved: sum(bucket, 'estTokensAvoided'),
+      filesRead: sum(bucket, 'filesRead'),
+    });
+  }
+
+  // Daily buckets (last 14 days)
+  const daily = [];
+  for (let day = 13; day >= 0; day--) {
+    const d = new Date(now - day * 86_400_000);
+    const key = d.toISOString().slice(0, 10);
+    const bucket = rows.filter((r) => (r.ts || '').slice(0, 10) === key);
+    daily.push({
+      label: key.slice(5),
+      runs: bucket.length,
+      tokensSaved: sum(bucket, 'estTokensAvoided'),
+      filesRead: sum(bucket, 'filesRead'),
+    });
+  }
+
+  // Top 5 biggest single-run saves
+  const biggestRuns = [...rows]
+    .filter((r) => (r.estTokensAvoided || 0) > 0)
+    .sort((a, b) => (b.estTokensAvoided || 0) - (a.estTokensAvoided || 0))
+    .slice(0, 5)
+    .map((r) => ({
+      ts: r.ts,
+      host: r.host || HOST_TAG,
+      cwd: r.cwd || 'unknown',
+      filesRead: r.filesRead || 0,
+      scannedChars: r.scannedChars || 0,
+      outChars: r.outChars || 0,
+      estTokensAvoided: r.estTokensAvoided || 0,
+      ms: r.ms || 0,
+      ops: r.ops || {},
+    }));
+
+  // Most recent N runs
   const recentRuns = [...rows]
     .sort((a, b) => (b.ts || '').localeCompare(a.ts || ''))
-    .slice(0, 5)
+    .slice(0, recentLimit)
     .map((r) => ({
       ts: r.ts,
       host: r.host || HOST_TAG,
@@ -245,6 +308,9 @@ async function computeStats() {
       ms: r.ms || 0,
       filesRead: r.filesRead || 0,
       filesChanged: (r.filesEdited || 0) + (r.filesWritten || 0),
+      scannedChars: r.scannedChars || 0,
+      outChars: r.outChars || 0,
+      compressionPct: r.compressionPct || 0,
       estTokensAvoided: r.estTokensAvoided || 0,
       ops: r.ops || {},
     }));
@@ -258,8 +324,11 @@ async function computeStats() {
     byHost,
     topProjects,
     topOps,
+    hourly,
+    daily,
+    biggestRuns,
     recentRuns,
-    method: 'estTokensAvoided = (raw chars scanned - chars returned) / 4. estTurnsSaved estimates avoided sequential read/grep rounds; estSecondsSaved = estTurnsSaved * 5s (conservative).',
+    method: 'estTokensAvoided = (raw chars scanned - chars returned) / 4. grep() counts only matched lines; readFile() with startLine/endLine counts only the requested slice. estTurnsSaved estimates avoided sequential rounds; estSecondsSaved = estTurnsSaved * 5s.',
   };
 }
 
@@ -340,6 +409,21 @@ async function runSubcommand(cmd, rest, toolkit) {
       return computeStats();
     case 'dashboard':
       return renderDashboard();
+    case 'web': {
+      const portArg = rest.find((a) => /^\d+$/.test(a));
+      const noOpen = rest.includes('--no-open');
+      const info = await startDashboardServer((limit) => computeStats(limit), {
+        port: portArg ? Number(portArg) : 4789,
+        open: !noOpen,
+      });
+      if (info.alreadyRunning) {
+        return `Code Mode Dashboard already running at ${info.url} (opened in browser).`;
+      }
+      process.stdout.write(`Code Mode Dashboard running at ${info.url} (Ctrl+C to stop)\n`);
+      // Keep process alive until terminated
+      await new Promise(() => {});
+      return '';
+    }
     case 'help':
     case '--help':
     case '-h':
@@ -358,6 +442,7 @@ async function runSubcommand(cmd, rest, toolkit) {
         '  cm describe <tool1,tool2>            Show full signatures for specific helpers',
         '  cm stats                             Estimated tokens & time saved (JSON)',
         '  cm dashboard                         Plain-English savings scoreboard (all PCs)',
+        '  cm web [port=4789] [--no-open]       Launch live dark-mode HTML dashboard in browser',
         '',
         'Flags: --cwd <dir>  --max-out <chars=8000>  --timeout <ms=30000>  --allow-writes  --pretty',
       ].join('\n');
@@ -371,11 +456,11 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const toolkit = createToolkit({ cwd: opts.cwd, allowWrites: opts.allowWrites });
 
-  const timer = setTimeout(() => {
+  const timer = opts.positional[0] === 'web' ? null : setTimeout(() => {
     console.error(`cm timeout exceeded (${opts.timeoutMs}ms)`);
     process.exit(124);
   }, opts.timeoutMs);
-  timer.unref();
+  if (timer) timer.unref();
 
   let mode = 'script';
   let result;
@@ -481,7 +566,7 @@ async function main() {
     console.error(`cm error: ${err.message}`);
     process.exitCode = 1;
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
   }
 }
 

@@ -2,7 +2,7 @@
   "name": "agy-code-mode",
   "displayName": "Code Mode (Batch Toolkit)",
   "description": "Batch multi-file reads, searches, symbol scans, and log filtering into one local Node.js script to cut agent turns and context tokens.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "franceleee",
