@@ -11,10 +11,9 @@ description: >-
 
 `cm` runs an async JavaScript snippet locally with a zero-dependency workspace toolkit (`cm`) pre-injected. Instead of 10–15 back-and-forth `read_file` and shell turns, run **1 script**, filter/aggregate inside JS, and print only the distilled result.
 
-## When to Use vs. Skip (Backed by Live A/B Tests)
+## When to Use (Threshold: 0 — Always-On Default)
 
-- **Use `cm` automatically:** large logs or files (500+ lines), repo-wide audits/greps, symbol scans, or bulk reads/edits across **15+ files** (saves 24–86% tokens).
-- **Skip `cm` (use native parallel `read_file` / `edit_file`):** small/medium jobs under ~15 small files (native parallel calls are faster and cheaper than scripting).
+- **Always prefer `cm`:** file reads, searches, repo scans, symbol audits, git summaries, log filtering, and edits (pass `--allow-writes` only after explicit user approval). Batch multiple steps into **one** `cm` script whenever possible.
 
 ## Invocation (Windows PowerShell 5.1)
 

@@ -42,7 +42,7 @@ We tested `agy-code-mode` head-to-head against native Antigravity tools across *
 - **Fresh (uncached) tokens:** `1,241,008 → 600,492` (**-51.6% saved**)
 - **Total tokens (including cache):** `3,274,128 → 1,724,227` (**-47.3% saved**)
 
-**Automatic Smart Routing (`rules/AGENTS.md`):** Based on these measurements, the plugin automatically uses native parallel tools for small jobs (<15 small files) and switches to `cm` for large logs/files (500+ lines), repo-wide audits, and bulk 15+ file edits. Run `cm stats` anytime to see estimated **tokens saved and time saved** locally.
+**Always-On Default (`rules/AGENTS.md`):** Threshold is **0** — the plugin defaults to `cm` for file reads, searches, symbol scans, git checks, and log filtering whenever practical (writes remain locked behind `--allow-writes` until explicit user approval). Run `cm dashboard` or `cm stats` anytime to see estimated **tokens saved and time saved** locally.
 
 ### Automated Synthetic Suite (`node benchmark/run-benchmark.mjs`)
 Across 3 multi-file tasks on a 36-module codebase + 3,500-line log (`benchmark/results.json`):
