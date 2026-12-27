@@ -181,8 +181,9 @@ export function createToolkit(options = {}) {
   const allowWrites = Boolean(options.allowWrites);
   const confineToCwd = options.confineToCwd !== false;
   const maxFileBytes = options.maxFileBytes || 1_048_576; // 1 MB default per text file read
-  // Tracks raw data scanned off-context (what native tool calls would have pulled into context)
-  const usage = { bytesScanned: 0, filesRead: 0 };
+  // Tracks raw data scanned & operations run off-context (for Code Mode savings monitor)
+  const usage = { bytesScanned: 0, filesRead: 0, filesEdited: 0, filesWritten: 0, ops: {} };
+  const bump = (op) => { usage.ops[op] = (usage.ops[op] || 0) + 1; };
 
   function assertWritable(opName) {
     if (!allowWrites) {
@@ -218,6 +219,7 @@ export function createToolkit(options = {}) {
   }
 
   async function glob(pattern = '**/*', opts = {}) {
+    bump('glob');
     const maxFiles = opts.maxFiles || 5000;
     const ignoreSet = new Set(DEFAULT_IGNORES);
     if (Array.isArray(opts.ignore)) {
@@ -229,6 +231,7 @@ export function createToolkit(options = {}) {
   }
 
   async function fileTree(relDir = '.', opts = {}) {
+    bump('fileTree');
     const maxDepth = opts.maxDepth ?? 4;
     const maxEntries = opts.maxEntries ?? 200;
     const ignoreSet = new Set(DEFAULT_IGNORES);
@@ -275,6 +278,7 @@ export function createToolkit(options = {}) {
   }
 
   async function readFile(filePath, opts = {}) {
+    bump('readFile');
     const abs = resolvePath(cwd, filePath, confineToCwd);
     const st = await fs.stat(abs);
     if (st.size > (opts.maxBytes || maxFileBytes) && !opts.startLine && !opts.endLine) {
@@ -297,6 +301,7 @@ export function createToolkit(options = {}) {
   }
 
   async function multiRead(paths, opts = {}) {
+    bump('multiRead');
     const entries = await Promise.all(
       paths.map(async (p) => {
         try {
@@ -315,6 +320,7 @@ export function createToolkit(options = {}) {
   }
 
   async function grep(pattern, opts = {}) {
+    bump('grep');
     const globPattern = opts.glob || '**/*';
     const maxMatches = opts.maxMatches ?? 100;
     const contextLines = opts.contextLines ?? 0;
@@ -365,6 +371,7 @@ export function createToolkit(options = {}) {
   }
 
   async function symbolScan(globPattern = '**/*.{js,mjs,cjs,ts,tsx,jsx,py,rs,go}', opts = {}) {
+    bump('symbolScan');
     const files = await glob(globPattern, { maxFiles: opts.maxFiles || 500, ignore: opts.ignore });
     const patterns = [
       { kind: 'export_fn', re: /^\s*export\s+(?:default\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)/ },
@@ -405,6 +412,7 @@ export function createToolkit(options = {}) {
   }
 
   async function logFilter(filePath, opts = {}) {
+    bump('logFilter');
     const abs = resolvePath(cwd, filePath, confineToCwd);
     const raw = await fs.readFile(abs, 'utf8');
     usage.bytesScanned += raw.length;
@@ -461,6 +469,7 @@ export function createToolkit(options = {}) {
   }
 
   async function stat(filePath) {
+    bump('stat');
     const abs = resolvePath(cwd, filePath, confineToCwd);
     const st = await fs.stat(abs);
     let lines = 0;
@@ -477,6 +486,7 @@ export function createToolkit(options = {}) {
   }
 
   async function gitSummary(opts = {}) {
+    bump('gitSummary');
     const recentCommits = opts.recentCommits ?? 5;
     async function runGit(args) {
       const { stdout } = await execFileAsync('git', args, { cwd, windowsHide: true, timeout: 10000 });
@@ -514,6 +524,8 @@ export function createToolkit(options = {}) {
       updated = original.replace(target, replacement);
     }
     await fs.writeFile(abs, updated, 'utf8');
+    bump('editFile');
+    usage.filesEdited += 1;
     return { file: filePath, replacements };
   }
 
@@ -526,6 +538,8 @@ export function createToolkit(options = {}) {
     } else {
       await fs.writeFile(abs, content, 'utf8');
     }
+    bump('writeFile');
+    usage.filesWritten += 1;
     return { file: filePath, bytes: Buffer.byteLength(content, 'utf8') };
   }
 
