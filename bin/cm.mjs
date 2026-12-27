@@ -90,6 +90,8 @@ function formatOutput(value, maxOut, pretty) {
 
 const HOST_TAG = os.hostname().replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase();
 const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.gemini', 'cache');
+const AGY_BRAIN_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'brain');
+let agyUsageCache = { ts: 0, data: null };
 
 function resolveLogDir() {
   if (process.env.AGY_CM_LOG_DIR) return process.env.AGY_CM_LOG_DIR;
@@ -169,6 +171,72 @@ function formatLocalTime(iso) {
   return d.toLocaleString(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+async function readAntigravityUsage() {
+  const now = Date.now();
+  if (agyUsageCache.data && now - agyUsageCache.ts < 30_000) return agyUsageCache.data;
+
+  const mkBucket = () => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, freshTokens: 0, totalTokens: 0, turns: 0, chats: 0 });
+  const today = mkBucket();
+  const last7Days = mkBucket();
+  const allTime = mkBucket();
+
+  let dirs;
+  try {
+    dirs = await fs.readdir(AGY_BRAIN_DIR, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  const reIn = /"input_tokens"\s*:\s*(\d+)/;
+  const reOut = /"output_tokens"\s*:\s*(\d+)/;
+  const reCache = /"cache_read_tokens"\s*:\s*(\d+)/;
+  const reTs = /"created_at"\s*:\s*"([^"]+)"/;
+
+  const add = (b, inp, out, cache) => {
+    b.inputTokens += inp;
+    b.outputTokens += out;
+    b.cacheReadTokens += cache;
+    b.freshTokens += inp + out;
+    b.totalTokens += inp + out + cache;
+    b.turns += 1;
+  };
+
+  for (const d of dirs) {
+    if (!d.isDirectory()) continue;
+    const tpath = path.join(AGY_BRAIN_DIR, d.name, '.system_generated', 'logs', 'transcript.jsonl');
+    let raw;
+    try {
+      raw = await fs.readFile(tpath, 'utf8');
+    } catch {
+      continue;
+    }
+    let chatToday = false, chat7d = false, chatAll = false;
+    for (const line of raw.split(/\r?\n/)) {
+      if (!line.includes('"input_tokens"')) continue;
+      const mIn = line.match(reIn);
+      if (!mIn) continue;
+      const inp = Number(mIn[1]) || 0;
+      const out = Number(line.match(reOut)?.[1]) || 0;
+      const cache = Number(line.match(reCache)?.[1]) || 0;
+      const mTs = line.match(reTs);
+      const t = mTs ? Date.parse(mTs[1]) : NaN;
+      const age = Number.isNaN(t) ? Infinity : now - t;
+
+      add(allTime, inp, out, cache);
+      chatAll = true;
+      if (age <= 7 * 86_400_000) { add(last7Days, inp, out, cache); chat7d = true; }
+      if (age <= 86_400_000) { add(today, inp, out, cache); chatToday = true; }
+    }
+    if (chatAll) allTime.chats += 1;
+    if (chat7d) last7Days.chats += 1;
+    if (chatToday) today.chats += 1;
+  }
+
+  const data = { host: HOST_TAG, today, last7Days, allTime };
+  agyUsageCache = { ts: now, data };
+  return data;
+}
+
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
@@ -194,6 +262,8 @@ async function computeStats(recentLimit = 5) {
     const avgMs = msVals.length ? Math.round(msVals.reduce((a, b) => a + b, 0) / msVals.length) : 0;
     const compressionPct = scanned > 0 ? Number(Math.max(0, (1 - returned / scanned) * 100).toFixed(1)) : 0;
     const latest = list.reduce((max, r) => (!max || (r.ts || '') > max ? r.ts : max), null);
+    const estTokensAvoided = sum(list, 'estTokensAvoided');
+    const estTokensReturned = sum(list, 'estTokens');
     return {
       runs: list.length,
       okRuns,
@@ -206,8 +276,9 @@ async function computeStats(recentLimit = 5) {
       rawCharsScanned: scanned,
       charsReturned: returned,
       compressionPct,
-      estTokensAvoided: sum(list, 'estTokensAvoided'),
-      estTokensReturned: sum(list, 'estTokens'),
+      estTokensTotal: estTokensAvoided + estTokensReturned,
+      estTokensAvoided,
+      estTokensReturned,
       estTurnsSaved: sum(list, 'estTurnsSaved'),
       estTimeSaved: formatDuration(secSaved),
       estSecondsSaved: secSaved,
@@ -315,12 +386,15 @@ async function computeStats(recentLimit = 5) {
       ops: r.ops || {},
     }));
 
+  const antigravityUsage = await readAntigravityUsage();
+
   return {
     logDir: LOG_DIR,
     thisHost: HOST_TAG,
     today: summarize(window(1)),
     last7Days: summarize(window(7)),
     allTime: summarize(rows),
+    antigravityUsage,
     byHost,
     topProjects,
     topOps,

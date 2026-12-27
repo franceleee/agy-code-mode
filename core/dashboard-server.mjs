@@ -149,6 +149,11 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
       <div class="kpi-sub" id="kpiTokensSub">—</div>
     </div>
     <div class="card">
+      <div class="kpi-label">Antigravity Total Used (This PC)</div>
+      <div class="kpi-value" id="kpiAgyTotal">—</div>
+      <div class="kpi-sub" id="kpiAgySub">—</div>
+    </div>
+    <div class="card">
       <div class="kpi-label">Data Compression</div>
       <div class="kpi-value good" id="kpiCompress">—</div>
       <div class="kpi-sub" id="kpiCompressSub">—</div>
@@ -337,12 +342,27 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
     const books = (d.estTokensAvoided / 100000).toFixed(1);
     const codeLines = Math.round(d.estTokensAvoided / 10);
 
+    const rawTok = d.estTokensTotal || (d.estTokensAvoided + d.estTokensReturned);
+    const savedPctOfRaw = rawTok > 0 ? Math.round((d.estTokensAvoided / rawTok) * 100) : 0;
+    const agy = s.antigravityUsage ? (s.antigravityUsage[currentRange] || s.antigravityUsage.allTime) : null;
+    const agyExtra = agy && agy.freshTokens > 0
+      ? ' For comparison, your total Antigravity usage on this PC was <strong>' + fmtNum(agy.freshTokens) + ' fresh tokens</strong> (' + fmtNum(agy.totalTokens) + ' incl. cache) across ' + fmtNum(agy.chats) + ' chats.'
+      : '';
+
     document.getElementById('subline').textContent = 'Viewing ' + rangeLabel + ' across ' + Object.keys(s.byHost || {}).length + ' PC(s) · This PC: ' + (s.thisHost || '—');
     document.getElementById('plainSummary').innerHTML =
-      '<strong>In plain English (' + esc(rangeLabel.toLowerCase()) + '):</strong> Code Mode kept roughly <strong>' + fmtNum(d.estTokensAvoided) + ' tokens</strong> out of your chats — about <strong>' + books + ' full books</strong> (~' + fmtNum(codeLines) + ' lines of code) that Gemini didn’t have to re-read turn after turn, skipping roughly <strong>' + fmtNum(d.estTurnsSaved) + ' extra AI turns</strong>.';
+      '<strong>In plain English (' + esc(rangeLabel.toLowerCase()) + '):</strong> Out of <strong>~' + fmtNum(rawTok) + ' raw tokens</strong> Code Mode scanned, it kept <strong>~' + fmtNum(d.estTokensAvoided) + ' (' + savedPctOfRaw + '%)</strong> out of your chats — about <strong>' + books + ' full books</strong> (~' + fmtNum(codeLines) + ' lines of code) — and only sent ~' + fmtNum(d.estTokensReturned) + ' tokens back.' + agyExtra;
 
     document.getElementById('kpiTokens').textContent = '~' + fmtNum(d.estTokensAvoided);
-    document.getElementById('kpiTokensSub').textContent = 'Only ~' + fmtNum(d.estTokensReturned) + ' tokens sent back to chat';
+    document.getElementById('kpiTokensSub').textContent = 'of ~' + fmtNum(rawTok) + ' raw (' + savedPctOfRaw + '% saved · ~' + fmtNum(d.estTokensReturned) + ' sent)';
+
+    if (agy) {
+      document.getElementById('kpiAgyTotal').textContent = fmtNum(agy.freshTokens);
+      document.getElementById('kpiAgySub').textContent = 'fresh (in+out) · ' + fmtNum(agy.totalTokens) + ' incl. cache · ' + fmtNum(agy.chats) + ' chats';
+    } else {
+      document.getElementById('kpiAgyTotal').textContent = '—';
+      document.getElementById('kpiAgySub').textContent = 'No local Antigravity transcripts found';
+    }
 
     document.getElementById('kpiCompress').textContent = (d.compressionPct || 0) + '%';
     document.getElementById('kpiCompressSub').textContent = fmtBytes(d.rawCharsScanned) + ' scanned → ' + fmtBytes(d.charsReturned) + ' returned';
@@ -514,7 +534,7 @@ export function createDashboardServer(getStats) {
 }
 
 export async function startDashboardServer(getStats, opts = {}) {
-  const port = Number(opts.port) || 4789;
+  const port = opts.port !== undefined ? Number(opts.port) : 4789;
   const open = opts.open !== false;
   const url = `http://127.0.0.1:${port}`;
 
